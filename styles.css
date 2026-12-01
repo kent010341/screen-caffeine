@@ -403,3 +403,20 @@ summary:focus-visible .tooltip {
     width: 22px;
     height: 22px;
 }
+
+.lang-switch {
+    margin: 24px 0 0;
+    text-align: center;
+    font-size: 13px;
+}
+
+.lang-switch a {
+    display: inline-block;
+    padding: 12px;
+    color: var(--muted);
+    text-underline-offset: 3px;
+}
+
+.lang-switch a:hover {
+    color: #fff;
+}

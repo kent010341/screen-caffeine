@@ -2,6 +2,7 @@ import { createWakeController } from '@screen-caffeine/wake-controller.js';
 import { createSession } from '@screen-caffeine/session.js';
 import { renderStatus } from '@screen-caffeine/status-view.js';
 import { setupMiniButton } from '@screen-caffeine/window-navigation.js';
+import { setupLanguageSwitch, t } from '@screen-caffeine/i18n.js';
 
 /** Collapsible timer editor. */
 const timerSettings = document.getElementById('timer-settings');
@@ -40,7 +41,7 @@ let draftTouched = false;
 const controller = createWakeController(renderStatus, () => {
     updateScheduleSummary();
     updateDraft();
-});
+}, { visible: t('title.visible'), hidden: t('title.hidden') });
 
 /**
  * @returns {boolean} Whether the deadline has passed.
@@ -55,7 +56,7 @@ function isScheduleExpired() {
  * @returns {string} Local date and time.
  */
 function formatLocalTime(timestamp) {
-    return new Date(timestamp).toLocaleString(undefined, {
+    return new Date(timestamp).toLocaleString(document.documentElement.lang, {
         dateStyle: 'medium',
         timeStyle: 'short'
     });
@@ -72,10 +73,10 @@ function readDuration() {
     const minutes = Number(minutesInput.value);
     if (!hoursInput.validity.valid || !minutesInput.validity.valid ||
             !Number.isInteger(hours) || !Number.isInteger(minutes)) {
-        return { error: 'Use whole hours (0–168) and minutes (0–59).' };
+        return { error: t('error.range') };
     }
     if (hours * 60 + minutes < 1) {
-        return { error: 'Set at least one minute.' };
+        return { error: t('error.min') };
     }
     return { hours, minutes };
 }
@@ -96,8 +97,8 @@ function updateDraft() {
     applyButton.dataset.pending = String(pending);
     pendingText.textContent = pending
         ? (scheduledEndTime === null
-            ? 'Timer not applied. No time limit is active.'
-            : 'Changes not applied.')
+            ? t('pending.noLimit')
+            : t('pending.changes'))
         : '';
     pendingNotice.hidden = !pending;
     errorText.textContent = draftTouched ? draft.error || '' : '';
@@ -117,10 +118,10 @@ function updateDraft() {
 function updateScheduleSummary() {
     cancelControl.hidden = scheduledEndTime === null;
     scheduleInfo.textContent = scheduledEndTime === null
-        ? 'No time limit'
+        ? t('timer.noLimit')
         : isScheduleExpired()
-            ? 'Timer ended'
-            : 'Ends at ' + formatLocalTime(scheduledEndTime);
+            ? t('timer.ended')
+            : t('timer.endsAt', { time: formatLocalTime(scheduledEndTime) });
 }
 
 timerSettings.addEventListener('toggle', () => {
@@ -180,4 +181,5 @@ session.subscribe(settings => {
     controller.setDeadline(scheduledEndTime);
 });
 setupMiniButton(session);
+setupLanguageSwitch();
 controller.start();

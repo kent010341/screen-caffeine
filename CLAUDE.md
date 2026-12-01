@@ -10,16 +10,19 @@ Keeps the screen awake via the Screen Wake Lock API. The page requests the lock 
 
 ## Structure
 
-- `index.html`, `script.js`, `styles.css` - full page: status, optional timer, mini window button, notices.
-- `mini.html`, `mini.js`, `mini.css` - compact popup (280x240): status + remaining time + "Open full page" link.
+- `index.html`, `mini.html` (root) - redirect only: go to `./<locale>/` keeping query + hash.
+- `en/`, `zh/` - locale copies of `index.html` (full page: status, optional timer, mini window button, notices, language link) and `mini.html` (compact popup 280x240: status + remaining time + "Open full page" link). Static text is translated in the HTML; both copies must keep the same structure and ids (tested). They load shared files via `../`.
+- `script.js`, `styles.css`, `mini.js`, `mini.css` - shared by both locales.
 - `lib/` (import map alias `@screen-caffeine/` -> `./lib/`):
   - `wake-controller.js` - per-document wake lock, retries every 1s while visible, stops at the deadline.
   - `session.js` - shared session: `?session=<uuid>` in the URL, localStorage + BroadcastChannel sync of the absolute `deadline` and `duration`.
   - `status-view.js` - renders wake lock state.
+  - `i18n.js` - locales (`en`, `zh` = zh-TW), `pickLocale`, `localeUrl`, `t()` for script-rendered strings (keyed by `<html lang>`), root redirect, language link.
   - `window-navigation.js` - popup opening (`parsePopupParam`, `popupFeatures`, `setupMiniButton`) and the return-to-full-page link.
 - `assets/icons/` - local Lucide SVGs. `favicon.svg`, `sanufist.jpg` - favicon and background.
 - `tests/behavior.test.mjs` - Node built-in tests with browser mocks. Run:
-  `node --experimental-vm-modules --test --test-isolation=none tests/behavior.test.mjs`
+  `node --experimental-vm-modules --test tests/behavior.test.mjs`
+  Modules loaded by the test harness cannot import other modules (its linker throws).
 
 ## Behavior notes
 
@@ -30,3 +33,4 @@ Keeps the screen awake via the Screen Wake Lock API. The page requests the lock 
 - Auto-open has no user gesture, so browsers may block it; the existing `#popup-notice` text is then shown.
 - While the popup is open the full page shows `#close-hint` ("Mini window is running. You can close this page."), hidden again when the popup closes. Scripts cannot close a tab they did not open, so this is only a hint.
 - Only `session` is preserved in the URL by `replaceState`; other params such as `popup` stay intact.
+- i18n: `/` and `/mini.html` redirect by stored choice (`localStorage['screen-caffeine-locale']`, set by the full page's language link), then the first `navigator.languages` entry that is `zh*` or `en*`, else `en`. Every `zh-*` goes to `/zh` (zh-TW). The zh product name is 請螢幕喝咖啡 (title, h1, `title.*` messages); console log prefixes stay `[Screen Caffeine]`. The mini window has no language link; it follows the folder it was opened from. Adding a string: put it in both locale HTML files, or in both `messages` dictionaries if a script renders it.
