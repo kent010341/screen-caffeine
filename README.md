@@ -6,7 +6,7 @@ The coffee icon and "Screen caffeinated" status indicate an active wake lock. It
 
 ## Languages
 
-The page is available in English (`/en/`) and Traditional Chinese (`/zh/`, 繁體中文). Opening the site root picks one from your browser languages: any Chinese variant opens `/zh/`, everything else falls back to `/en/`. The text link at the bottom of the full page switches language, keeps the current session, and remembers the choice for later visits to the root.
+The page is available in English (`/en/`) and Traditional Chinese (`/zh/`, 繁體中文), where the product is named 請螢幕喝咖啡. Opening the site root picks one from your browser languages: any Chinese variant opens `/zh/`, everything else falls back to `/en/`. The text link at the bottom of the full page switches language, keeps the current session, and remembers the choice for later visits to the root.
 
 ## Optional timer
 
