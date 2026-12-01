@@ -4,6 +4,10 @@ Open the page and keep it visible to keep your screen awake. No start button is 
 
 The coffee icon and "Screen caffeinated" status indicate an active wake lock. Its green glow breathes only while the lock is active. Reduced-motion preferences replace the animation with a steady glow. Switching away changes the tab title to "Wake Lock inactive — Screen Caffeine"; returning restores the normal title immediately.
 
+## Languages
+
+The page is available in English (`/en/`) and Traditional Chinese (`/zh/`, 繁體中文). Opening the site root picks one from your browser languages: any Chinese variant opens `/zh/`, everything else falls back to `/en/`. The text link at the bottom of the full page switches language, keeps the current session, and remembers the choice for later visits to the root.
+
 ## Optional timer
 
 Open the clock control, enter hours and minutes, and use the check button to apply the timer. Valid changes are highlighted until applied, including when the controls are collapsed. The summary always shows the setting currently in effect.
@@ -39,7 +43,7 @@ To preview locally, serve this directory with a static HTTP server on localhost.
 Shared browser modules live in `lib/`, with the `@screen-caffeine/` import-map alias used by both page entry scripts. Behavior tests use Node's built-in test runner and isolated browser mocks; no packages need to be installed.
 
 ```sh
-node --experimental-vm-modules --test --test-isolation=none tests/behavior.test.mjs
+node --experimental-vm-modules --test tests/behavior.test.mjs
 ```
 
 ## Third-party notices

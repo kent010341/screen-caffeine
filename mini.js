@@ -2,6 +2,7 @@ import { createWakeController } from '@screen-caffeine/wake-controller.js';
 import { createSession } from '@screen-caffeine/session.js';
 import { renderStatus } from '@screen-caffeine/status-view.js';
 import { setupFullPageLink } from '@screen-caffeine/window-navigation.js';
+import { t } from '@screen-caffeine/i18n.js';
 
 /** Shared applied settings retained independently of the opener. */
 const session = createSession();
@@ -10,14 +11,15 @@ let deadline = null;
 /** Read-only remaining-time summary. */
 const summary = document.getElementById('schedule-info');
 /** Document-local acquisition controller. */
-const controller = createWakeController(renderStatus, updateSummary);
+const controller = createWakeController(renderStatus, updateSummary,
+    { visible: t('title.visible'), hidden: t('title.hidden') });
 
 /** Show remaining time without extending the shared deadline. */
 function updateSummary() {
     if (deadline === null) {
-        summary.textContent = 'No time limit';
+        summary.textContent = t('timer.noLimit');
     } else if (Date.now() >= deadline) {
-        summary.textContent = 'Timer ended';
+        summary.textContent = t('timer.ended');
     } else {
         /** Rounded-up seconds avoid displaying zero before expiry. */
         const seconds = Math.ceil((deadline - Date.now()) / 1000);
@@ -28,8 +30,8 @@ function updateSummary() {
         /** Remaining second component. */
         const remainder = seconds % 60;
         summary.textContent = hours > 0
-            ? `${hours}h ${minutes}m remaining`
-            : `${minutes}m ${remainder}s remaining`;
+            ? t('remaining.hours', { h: hours, m: minutes })
+            : t('remaining.minutes', { m: minutes, s: remainder });
     }
 }
 

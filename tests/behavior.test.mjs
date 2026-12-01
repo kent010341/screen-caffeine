@@ -416,3 +416,71 @@ test('return link focuses a matching opener and falls back after closure', async
     assert.equal(fallback.defaultPrevented, false);
     assert.match(link.href, /index.html\?session=example$/);
 });
+
+test('pickLocale: stored choice, then first supported browser language, else en', async () => {
+    /** i18n runtime. */
+    const env = await environment('i18n.js');
+    /** Locale chooser under test. */
+    const { pickLocale } = env.exports;
+    assert.equal(pickLocale(['zh-TW']), 'zh');
+    assert.equal(pickLocale(['zh-CN']), 'zh');
+    assert.equal(pickLocale(['zh']), 'zh');
+    assert.equal(pickLocale(['zh-Hant-HK']), 'zh');
+    assert.equal(pickLocale(['fr', 'zh-TW', 'en']), 'zh');
+    assert.equal(pickLocale(['en-GB', 'zh-TW']), 'en');
+    assert.equal(pickLocale(['fr']), 'en');
+    assert.equal(pickLocale([]), 'en');
+    assert.equal(pickLocale(['en-US'], 'zh'), 'zh');
+    assert.equal(pickLocale(['zh-TW'], 'de'), 'zh');
+    assert.equal(pickLocale(['zh-TW'], null), 'zh');
+});
+
+test('localeUrl keeps query and hash from root, subpaths, and locale folders', async () => {
+    /** i18n runtime. */
+    const env = await environment('i18n.js');
+    /** URL builder under test. */
+    const { localeUrl } = env.exports;
+    assert.equal(localeUrl('https://example.test/', 'zh'), 'https://example.test/zh/');
+    assert.equal(localeUrl('https://example.test/index.html?popup&session=x#a', 'en'),
+        'https://example.test/en/?popup&session=x#a');
+    assert.equal(localeUrl('https://example.test/app/mini.html?session=x', 'zh', 'mini.html'),
+        'https://example.test/app/zh/mini.html?session=x');
+    assert.equal(localeUrl('https://example.test/app/en/?session=x', 'zh'),
+        'https://example.test/app/zh/?session=x');
+    assert.equal(localeUrl('https://example.test/app/zh/index.html', 'en'), 'https://example.test/app/en/');
+});
+
+test('t() follows the document language, interpolates, and falls back to English', async () => {
+    /** i18n runtime. */
+    const env = await environment('i18n.js');
+    env.document.documentElement = { lang: 'en' };
+    assert.equal(env.exports.t('timer.endsAt', { time: '9:00' }), 'Ends at 9:00');
+    assert.equal(env.exports.t('remaining.hours', { h: 2, m: 5 }), '2h 5m remaining');
+    env.document.documentElement.lang = 'fr';
+    assert.equal(env.exports.t('status.active'), 'Screen caffeinated');
+    env.document.documentElement.lang = 'zh-Hant-TW';
+    assert.equal(env.exports.t('timer.endsAt', { time: '9:00' }),
+        env.exports.messages.zh['timer.endsAt'].replace('{time}', '9:00'));
+});
+
+test('every English message has a zh-TW translation with the same placeholders', async () => {
+    /** i18n runtime. */
+    const env = await environment('i18n.js');
+    /** Dictionaries under test. */
+    const { en, zh } = env.exports.messages;
+    /** @param {string} text Template. @returns {string[]} Sorted placeholder names. */
+    const names = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+    assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+    for (const key of Object.keys(en)) {
+        assert.deepEqual(names(zh[key]), names(en[key]), key);
+    }
+});
+
+test('locale pages keep the same element ids', () => {
+    for (const page of ['index.html', 'mini.html']) {
+        /** @param {string} locale Folder. @returns {string[]} Sorted ids in that page. */
+        const ids = locale => [...readFileSync(new URL(`../${locale}/${page}`, import.meta.url), 'utf8')
+            .matchAll(/\sid="([^"]+)"/g)].map(match => match[1]).sort();
+        assert.deepEqual(ids('zh'), ids('en'), page);
+    }
+});
