@@ -37,8 +37,21 @@ let scheduledEndTime = session.getSettings().deadline;
 let appliedDuration = session.getSettings().duration;
 /** Whether the editor was visited or changed. */
 let draftTouched = false;
+/** Latest state of this document's own lock. */
+let wakeState = 'requesting';
+/** Open mini window kind (`pip` or `popup`), or null. */
+let miniKind = null;
+
+/** Render the mini window state while one is open, except that an ended timer always shows. */
+function showStatus() {
+    renderStatus(miniKind && wakeState !== 'ended' ? miniKind : wakeState);
+}
+
 /** Controller for this document's actual lock. */
-const controller = createWakeController(renderStatus, () => {
+const controller = createWakeController(state => {
+    wakeState = state;
+    showStatus();
+}, () => {
     updateScheduleSummary();
     updateDraft();
 }, { visible: t('title.visible'), hidden: t('title.hidden') });
@@ -152,10 +165,14 @@ scheduleForm.addEventListener('submit', event => {
     scheduledEndTime = Date.now() + (draft.hours * 60 + draft.minutes) * 60 * 1000;
     updateScheduleSummary();
     updateDraft();
+    // The summary line confirms the timer, so close the editor and keep focus on its toggle.
+    timerSettings.open = false;
+    timerSettings.querySelector('summary').focus();
     session.apply({ deadline: scheduledEndTime, duration: appliedDuration });
 });
 
-cancelButton.addEventListener('click', () => {
+/** Remove the timer, which also resumes the wake lock after it ended. */
+function cancelTimer() {
     scheduledEndTime = null;
     appliedDuration = null;
     // Reset the editor so cancelling does not immediately create a new reminder.
@@ -167,7 +184,10 @@ cancelButton.addEventListener('click', () => {
     updateDraft();
     timerSettings.querySelector('summary').focus();
     session.apply({ deadline: null, duration: null });
-});
+}
+
+cancelButton.addEventListener('click', cancelTimer);
+document.getElementById('resume-awake').addEventListener('click', cancelTimer);
 
 session.subscribe(settings => {
     scheduledEndTime = settings.deadline;
@@ -180,6 +200,9 @@ session.subscribe(settings => {
     updateDraft();
     controller.setDeadline(scheduledEndTime);
 });
-setupMiniButton(session);
+setupMiniButton(session, kind => {
+    miniKind = kind;
+    showStatus();
+});
 setupLanguageSwitch();
 controller.start();

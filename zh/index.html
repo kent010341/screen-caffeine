@@ -140,22 +140,6 @@
         >
             無法開啟小視窗。請按上方的按鈕，或允許這個網站開啟彈出式視窗。
         </p>
-        <p
-            id="close-hint"
-            class="notice"
-            role="status"
-            hidden
-        >
-            小視窗正在執行。你可以關閉這個頁面。
-        </p>
-        <p
-            id="pip-hint"
-            class="notice"
-            role="status"
-            hidden
-        >
-            小視窗已置頂。本頁可以最小化，但不要關閉。
-        </p>
 
         <section
             id="wake-status"
@@ -192,6 +176,30 @@
                     type="button"
                 >小視窗</button>。</span>
             </p>
+            <p
+                id="close-hint"
+                class="primary-instruction"
+                hidden
+            >
+                <span>你可以關閉這個頁面。</span>
+            </p>
+            <p
+                id="pip-hint"
+                class="primary-instruction"
+                hidden
+            >
+                <span>本頁可以最小化，但不要關閉。</span>
+            </p>
+            <p
+                id="ended-hint"
+                class="primary-instruction ended-hint"
+            >
+                <span><button
+                    id="resume-awake"
+                    class="text-link"
+                    type="button"
+                >繼續保持喚醒</button>，不限時間。</span>
+            </p>
         </section>
 
         <section
@@ -224,7 +232,7 @@
                         aria-describedby="cancel-tooltip"
                     >
                         <span
-                            class="icon icon-x"
+                            class="icon icon-timer-off"
                             aria-hidden="true"
                         ></span>
                     </button>

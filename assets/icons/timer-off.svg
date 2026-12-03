@@ -1,5 +1,5 @@
 <!--
-Source: Lucide 500620a2e8123f8d1db191538886dc0c223f69a9, icons/x.svg
+Source: Lucide 500620a2e8123f8d1db191538886dc0c223f69a9, icons/timer-off.svg
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
@@ -56,6 +56,9 @@ SOFTWARE.
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <path d="M18 6 6 18" />
-  <path d="m6 6 12 12" />
+  <path d="M10 2h4" />
+  <path d="M4.6 11a8 8 0 0 0 1.7 8.7 8 8 0 0 0 8.7 1.7" />
+  <path d="M7.4 7.4a8 8 0 0 1 10.3 1 8 8 0 0 1 .9 10.2" />
+  <path d="m2 2 20 20" />
+  <path d="M12 12v-2" />
 </svg>

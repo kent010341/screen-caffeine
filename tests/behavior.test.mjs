@@ -393,7 +393,9 @@ test('mini button prefers Picture-in-Picture with the pip mini page and keeps on
         popups += 1;
         return null;
     };
-    env.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds. */
+    const kinds = [];
+    env.exports.setupMiniButton({ id: 'example' }, kind => kinds.push(kind));
     button.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(popups, 0);
@@ -414,6 +416,7 @@ test('mini button prefers Picture-in-Picture with the pip mini page and keeps on
     pip.windows[0].dispatchEvent(new Event('pagehide'));
     assert.equal(pipHint.hidden, true);
     assert.equal(visibleHint.hidden, false);
+    assert.deepEqual(kinds, ['pip', null]);
     button.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(pip.calls.length, 2);
@@ -437,13 +440,16 @@ test('Picture-in-Picture failures fall back to the popup, then to the blocked no
         return { closed: false, focus() {
         } };
     };
-    env.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds. */
+    const kinds = [];
+    env.exports.setupMiniButton({ id: 'example' }, kind => kinds.push(kind));
     button.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(calls.length, 1);
     assert.equal(calls[0][2], 'popup,width=280,height=240,left=0,top=99999');
     assert.equal(hint.hidden, false);
     assert.equal(pipHint.hidden, true);
+    assert.deepEqual(kinds, ['popup']);
 
     /** Runtime whose fallback popup is blocked after the failed request. */
     const blocked = await environment('window-navigation.js');
@@ -453,12 +459,15 @@ test('Picture-in-Picture failures fall back to the popup, then to the blocked no
         throw new Error('Disabled by policy');
     });
     blocked.window.open = () => null;
-    blocked.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds when nothing opens. */
+    const blockedKinds = [];
+    blocked.exports.setupMiniButton({ id: 'example' }, kind => blockedKinds.push(kind));
     second.button.dispatchEvent(new Event('click'));
     await blocked.settle();
     assert.equal(second.notice.hidden, false);
     assert.equal(second.hint.hidden, true);
     assert.equal(second.pipHint.hidden, true);
+    assert.deepEqual(blockedKinds, [null]);
 });
 
 test('inline mini link opens the popup; the visible instruction hides until the popup closes', async () => {
@@ -475,7 +484,9 @@ test('inline mini link opens the popup; the visible instruction hides until the 
         popups += 1;
         return popup;
     };
-    env.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds. */
+    const kinds = [];
+    env.exports.setupMiniButton({ id: 'example' }, kind => kinds.push(kind));
     link.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(popups, 1);
@@ -484,6 +495,7 @@ test('inline mini link opens the popup; the visible instruction hides until the 
     popup.closed = true;
     await env.advance(1000);
     assert.equal(hint.hidden, true);
+    assert.deepEqual(kinds, ['popup', null]);
     assert.equal(visibleHint.hidden, false);
 });
 
