@@ -306,9 +306,199 @@ function miniElements(env) {
     const notice = { hidden: true };
     /** Close hint. */
     const hint = { hidden: true };
-    env.document.getElementById = id => ({ 'open-mini': button, 'popup-notice': notice, 'close-hint': hint })[id];
-    return { button, notice, hint };
+    /** Keep-this-page hint for Picture-in-Picture. */
+    const pipHint = { hidden: true };
+    env.document.getElementById = id => ({
+        'open-mini': button, 'popup-notice': notice, 'close-hint': hint, 'pip-hint': pipHint
+    })[id];
+    return { button, notice, hint, pipHint };
 }
+
+/**
+ * Give a navigation runtime a working Document Picture-in-Picture API.
+ * @param {object} env Navigation runtime.
+ * @param {Function} [requestWindow] Replacement for `requestWindow`.
+ * @returns {{calls: object[], windows: object[]}} Requested sizes and created windows.
+ */
+function enablePip(env, requestWindow) {
+    /** Requested window options. */
+    const calls = [];
+    /** Created fake PiP windows. */
+    const windows = [];
+    env.window.isSecureContext = true;
+    env.window.top = env.window;
+    env.window.documentPictureInPicture = {
+        requestWindow: requestWindow ?? (async options => {
+            calls.push(options);
+            /** Fake PiP window with a minimal document. */
+            const pip = new EventTarget();
+            /** Elements appended to the PiP body. */
+            pip.appended = [];
+            pip.closed = false;
+            pip.close = () => {
+                pip.closed = true;
+            };
+            pip.document = {
+                documentElement: { style: {} },
+                body: { style: {}, append: element => pip.appended.push(element) },
+                createElement: tag => ({ tag, style: {} })
+            };
+            windows.push(pip);
+            return pip;
+        })
+    };
+    return { calls, windows };
+}
+
+test('supportsDocumentPip requires the API, a secure context, a top-level document, and no errors', async () => {
+    /** Navigation runtime. */
+    const env = await environment('window-navigation.js');
+    /** @returns {boolean} Current support verdict. */
+    const supported = () => env.exports.supportsDocumentPip();
+    assert.equal(supported(), false);
+    enablePip(env);
+    assert.equal(supported(), true);
+    env.window.isSecureContext = false;
+    assert.equal(supported(), false);
+    env.window.isSecureContext = true;
+    env.window.top = {};
+    assert.equal(supported(), false);
+    env.window.top = env.window;
+    env.window.documentPictureInPicture = { requestWindow: 'nope' };
+    assert.equal(supported(), false);
+    Object.defineProperty(env.window, 'documentPictureInPicture', {
+        get() {
+            throw new Error('blocked');
+        }
+    });
+    assert.equal(supported(), false);
+});
+
+test('mini button prefers Picture-in-Picture with the pip mini page and keeps one window', async () => {
+    /** Navigation runtime. */
+    const env = await environment('window-navigation.js');
+    /** Fake page elements. */
+    const { button, notice, hint, pipHint } = miniElements(env);
+    /** Fake PiP API. */
+    const pip = enablePip(env);
+    /** Popup calls, which must not happen. */
+    let popups = 0;
+    env.window.open = () => {
+        popups += 1;
+        return null;
+    };
+    env.exports.setupMiniButton({ id: 'example' });
+    button.dispatchEvent(new Event('click'));
+    await env.settle();
+    assert.equal(popups, 0);
+    assert.equal(pip.calls.length, 1);
+    assert.equal(pip.calls[0].width, 280);
+    assert.equal(pip.calls[0].height, 240);
+    /** Frame placed in the PiP window. */
+    const frame = pip.windows[0].appended[0];
+    assert.equal(frame.tag, 'iframe');
+    assert.match(frame.src, /mini.html\?session=example&pip=$/);
+    assert.equal(pipHint.hidden, false);
+    assert.equal(hint.hidden, true);
+    assert.equal(notice.hidden, true);
+    button.dispatchEvent(new Event('click'));
+    await env.settle();
+    assert.equal(pip.calls.length, 1);
+    pip.windows[0].dispatchEvent(new Event('pagehide'));
+    assert.equal(pipHint.hidden, true);
+    button.dispatchEvent(new Event('click'));
+    await env.settle();
+    assert.equal(pip.calls.length, 2);
+});
+
+test('Picture-in-Picture failures fall back to the popup, then to the blocked notice', async () => {
+    /** Navigation runtime. */
+    const env = await environment('window-navigation.js');
+    /** Fake page elements. */
+    const { button, notice, hint, pipHint } = miniElements(env);
+    enablePip(env, async () => {
+        /** Rejection for a missing user gesture. */
+        const error = new Error('No user activation');
+        error.name = 'NotAllowedError';
+        throw error;
+    });
+    /** Popup open calls. */
+    const calls = [];
+    env.window.open = (...args) => {
+        calls.push(args);
+        return { closed: false, focus() {
+        } };
+    };
+    env.exports.setupMiniButton({ id: 'example' });
+    button.dispatchEvent(new Event('click'));
+    await env.settle();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][2], 'popup,width=280,height=240,left=0,top=99999');
+    assert.equal(hint.hidden, false);
+    assert.equal(pipHint.hidden, true);
+
+    /** Runtime whose fallback popup is blocked after the failed request. */
+    const blocked = await environment('window-navigation.js');
+    /** Fake page elements. */
+    const second = miniElements(blocked);
+    enablePip(blocked, async () => {
+        throw new Error('Disabled by policy');
+    });
+    blocked.window.open = () => null;
+    blocked.exports.setupMiniButton({ id: 'example' });
+    second.button.dispatchEvent(new Event('click'));
+    await blocked.settle();
+    assert.equal(second.notice.hidden, false);
+    assert.equal(second.hint.hidden, true);
+    assert.equal(second.pipHint.hidden, true);
+});
+
+test('a half-built Picture-in-Picture window is closed before falling back', async () => {
+    /** Navigation runtime. */
+    const env = await environment('window-navigation.js');
+    /** Fake page elements. */
+    const { button, hint } = miniElements(env);
+    /** Fake PiP API. */
+    const pip = enablePip(env);
+    /** Working request whose window rejects the frame. */
+    const request = env.window.documentPictureInPicture.requestWindow;
+    env.window.documentPictureInPicture.requestWindow = async options => {
+        /** Window returned by the working mock. */
+        const created = await request(options);
+        created.document.body.append = () => {
+            throw new Error('append failed');
+        };
+        return created;
+    };
+    env.window.open = () => ({ closed: false, focus() {
+    } });
+    env.exports.setupMiniButton({ id: 'example' });
+    button.dispatchEvent(new Event('click'));
+    await env.settle();
+    assert.equal(pip.windows[0].closed, true);
+    assert.equal(hint.hidden, false);
+});
+
+test('?popup auto-open never tries Picture-in-Picture; pip param marks the PiP mini page', async () => {
+    /** Runtime loaded with an auto-open request. */
+    const env = await environment('window-navigation.js', { url: 'https://example.test/app/?popup' });
+    miniElements(env);
+    /** Fake PiP API. */
+    const pip = enablePip(env);
+    /** Popup open calls. */
+    let popups = 0;
+    env.window.open = () => {
+        popups += 1;
+        return { closed: false, focus() {
+        } };
+    };
+    env.exports.setupMiniButton({ id: 'example' });
+    await env.settle();
+    assert.equal(popups, 1);
+    assert.equal(pip.calls.length, 0);
+    assert.equal(env.exports.isPipMini('https://example.test/app/mini.html?session=x&pip'), true);
+    assert.equal(env.exports.isPipMini('https://example.test/app/mini.html?session=x'), false);
+});
 
 test('popup param: presence requests auto-open regardless of value', async () => {
     /** Navigation runtime. */
@@ -415,6 +605,34 @@ test('return link focuses a matching opener and falls back after closure', async
     link.dispatchEvent(fallback);
     assert.equal(fallback.defaultPrevented, false);
     assert.match(link.href, /index.html\?session=example$/);
+});
+
+test('return link inside the Picture-in-Picture frame focuses the page owning that window', async () => {
+    /** Mini navigation runtime running in an iframe. */
+    const env = await environment('window-navigation.js');
+    /** Native link event target. */
+    const link = new EventTarget();
+    env.document.getElementById = () => link;
+    /** Focus calls to the original full page. */
+    let focused = 0;
+    env.window.opener = null;
+    env.window.top = {
+        opener: {
+            closed: false,
+            location: { origin: 'https://example.test', href: 'https://example.test/app/?session=example' },
+            /** Count focus requests to the original full page. */
+            focus() {
+                focused += 1;
+            }
+        }
+    };
+    env.window.location.origin = 'https://example.test';
+    env.exports.setupFullPageLink({ id: 'example' });
+    /** Cancelable click intercepted for the PiP owner. */
+    const click = new Event('click', { cancelable: true });
+    link.dispatchEvent(click);
+    assert.equal(click.defaultPrevented, true);
+    assert.equal(focused, 1);
 });
 
 test('pickLocale: stored choice, then first supported browser language, else en', async () => {

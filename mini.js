@@ -1,7 +1,7 @@
 import { createWakeController } from '@screen-caffeine/wake-controller.js';
 import { createSession } from '@screen-caffeine/session.js';
 import { renderStatus } from '@screen-caffeine/status-view.js';
-import { setupFullPageLink } from '@screen-caffeine/window-navigation.js';
+import { isPipMini, setupFullPageLink } from '@screen-caffeine/window-navigation.js';
 import { t } from '@screen-caffeine/i18n.js';
 
 /** Shared applied settings retained independently of the opener. */
@@ -42,4 +42,6 @@ session.subscribe(settings => {
 });
 window.setInterval(updateSummary, 1000);
 setupFullPageLink(session);
+// Picture-in-Picture stays on top, so it cannot be covered.
+document.getElementById('cover-hint').hidden = isPipMini(window.location.href);
 controller.start();
