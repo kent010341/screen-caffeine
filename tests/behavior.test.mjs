@@ -297,21 +297,27 @@ test('shared settings restore exact deadlines and synchronize cancellation throu
 /**
  * Build the page elements used by setupMiniButton.
  * @param {object} env Navigation runtime.
- * @returns {{button: EventTarget, notice: {hidden: boolean}, hint: {hidden: boolean}}} Fake elements.
+ * @returns {{button: EventTarget, link: EventTarget, notice: {hidden: boolean}, hint: {hidden: boolean},
+ *     pipHint: {hidden: boolean}, visibleHint: {hidden: boolean}}} Fake elements.
  */
 function miniElements(env) {
     /** Button event target. */
     const button = new EventTarget();
+    /** Inline text link with the same action. */
+    const link = new EventTarget();
     /** Popup failure feedback. */
     const notice = { hidden: true };
     /** Close hint. */
     const hint = { hidden: true };
     /** Keep-this-page hint for Picture-in-Picture. */
     const pipHint = { hidden: true };
+    /** Keep-this-page-visible instruction. */
+    const visibleHint = { hidden: false };
     env.document.getElementById = id => ({
-        'open-mini': button, 'popup-notice': notice, 'close-hint': hint, 'pip-hint': pipHint
+        'open-mini': button, 'open-mini-link': link, 'popup-notice': notice, 'close-hint': hint,
+        'pip-hint': pipHint, 'visible-hint': visibleHint
     })[id];
-    return { button, notice, hint, pipHint };
+    return { button, link, notice, hint, pipHint, visibleHint };
 }
 
 /**
@@ -378,7 +384,7 @@ test('mini button prefers Picture-in-Picture with the pip mini page and keeps on
     /** Navigation runtime. */
     const env = await environment('window-navigation.js');
     /** Fake page elements. */
-    const { button, notice, hint, pipHint } = miniElements(env);
+    const { button, notice, hint, pipHint, visibleHint } = miniElements(env);
     /** Fake PiP API. */
     const pip = enablePip(env);
     /** Popup calls, which must not happen. */
@@ -387,7 +393,9 @@ test('mini button prefers Picture-in-Picture with the pip mini page and keeps on
         popups += 1;
         return null;
     };
-    env.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds. */
+    const kinds = [];
+    env.exports.setupMiniButton({ id: 'example' }, kind => kinds.push(kind));
     button.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(popups, 0);
@@ -399,6 +407,7 @@ test('mini button prefers Picture-in-Picture with the pip mini page and keeps on
     assert.equal(frame.tag, 'iframe');
     assert.match(frame.src, /mini.html\?session=example&pip=$/);
     assert.equal(pipHint.hidden, false);
+    assert.equal(visibleHint.hidden, true);
     assert.equal(hint.hidden, true);
     assert.equal(notice.hidden, true);
     button.dispatchEvent(new Event('click'));
@@ -406,6 +415,8 @@ test('mini button prefers Picture-in-Picture with the pip mini page and keeps on
     assert.equal(pip.calls.length, 1);
     pip.windows[0].dispatchEvent(new Event('pagehide'));
     assert.equal(pipHint.hidden, true);
+    assert.equal(visibleHint.hidden, false);
+    assert.deepEqual(kinds, ['pip', null]);
     button.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(pip.calls.length, 2);
@@ -429,13 +440,16 @@ test('Picture-in-Picture failures fall back to the popup, then to the blocked no
         return { closed: false, focus() {
         } };
     };
-    env.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds. */
+    const kinds = [];
+    env.exports.setupMiniButton({ id: 'example' }, kind => kinds.push(kind));
     button.dispatchEvent(new Event('click'));
     await env.settle();
     assert.equal(calls.length, 1);
     assert.equal(calls[0][2], 'popup,width=280,height=240,left=0,top=99999');
     assert.equal(hint.hidden, false);
     assert.equal(pipHint.hidden, true);
+    assert.deepEqual(kinds, ['popup']);
 
     /** Runtime whose fallback popup is blocked after the failed request. */
     const blocked = await environment('window-navigation.js');
@@ -445,12 +459,44 @@ test('Picture-in-Picture failures fall back to the popup, then to the blocked no
         throw new Error('Disabled by policy');
     });
     blocked.window.open = () => null;
-    blocked.exports.setupMiniButton({ id: 'example' });
+    /** Reported mini window kinds when nothing opens. */
+    const blockedKinds = [];
+    blocked.exports.setupMiniButton({ id: 'example' }, kind => blockedKinds.push(kind));
     second.button.dispatchEvent(new Event('click'));
     await blocked.settle();
     assert.equal(second.notice.hidden, false);
     assert.equal(second.hint.hidden, true);
     assert.equal(second.pipHint.hidden, true);
+    assert.deepEqual(blockedKinds, [null]);
+});
+
+test('inline mini link opens the popup; the visible instruction hides until the popup closes', async () => {
+    /** Navigation runtime without Picture-in-Picture. */
+    const env = await environment('window-navigation.js');
+    /** Fake page elements. */
+    const { link, hint, visibleHint } = miniElements(env);
+    /** Popup opened by the link. */
+    const popup = { closed: false, focus() {
+    } };
+    /** Popup open calls. */
+    let popups = 0;
+    env.window.open = () => {
+        popups += 1;
+        return popup;
+    };
+    /** Reported mini window kinds. */
+    const kinds = [];
+    env.exports.setupMiniButton({ id: 'example' }, kind => kinds.push(kind));
+    link.dispatchEvent(new Event('click'));
+    await env.settle();
+    assert.equal(popups, 1);
+    assert.equal(hint.hidden, false);
+    assert.equal(visibleHint.hidden, true);
+    popup.closed = true;
+    await env.advance(1000);
+    assert.equal(hint.hidden, true);
+    assert.deepEqual(kinds, ['popup', null]);
+    assert.equal(visibleHint.hidden, false);
 });
 
 test('a half-built Picture-in-Picture window is closed before falling back', async () => {
@@ -672,7 +718,7 @@ test('t() follows the document language, interpolates, and falls back to English
     /** i18n runtime. */
     const env = await environment('i18n.js');
     env.document.documentElement = { lang: 'en' };
-    assert.equal(env.exports.t('timer.endsAt', { time: '9:00' }), 'Ends at 9:00');
+    assert.equal(env.exports.t('timer.endsAt', { time: '9:00' }), 'Awake until 9:00');
     assert.equal(env.exports.t('remaining.hours', { h: 2, m: 5 }), '2h 5m remaining');
     env.document.documentElement.lang = 'fr';
     assert.equal(env.exports.t('status.active'), 'Screen caffeinated');

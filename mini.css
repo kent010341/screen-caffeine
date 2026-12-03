@@ -60,6 +60,11 @@
     color: #fff;
 }
 
+/* Keeping the window visible no longer matters once the timer has ended. */
+.wake-status[data-state="ended"] .cover-hint {
+    display: none;
+}
+
 .mini-app .cover-hint {
     gap: 6px;
     margin-bottom: 6px;

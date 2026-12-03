@@ -140,22 +140,6 @@
         >
             Unable to open mini window. Click the button above, or allow popups for this site.
         </p>
-        <p
-            id="close-hint"
-            class="notice"
-            role="status"
-            hidden
-        >
-            Mini window is running. You can close this page.
-        </p>
-        <p
-            id="pip-hint"
-            class="notice"
-            role="status"
-            hidden
-        >
-            Mini window is on top. Keep this page open.
-        </p>
 
         <section
             id="wake-status"
@@ -178,12 +162,43 @@
                 aria-live="polite"
                 aria-atomic="true"
             >Starting…</p>
-            <p class="primary-instruction">
+            <p
+                id="visible-hint"
+                class="primary-instruction"
+            >
                 <span
                     class="icon icon-eye"
                     aria-hidden="true"
                 ></span>
-                Keep this page visible.
+                <span>Keep this page visible, or use a <button
+                    id="open-mini-link"
+                    class="text-link"
+                    type="button"
+                >mini window</button>.</span>
+            </p>
+            <p
+                id="close-hint"
+                class="primary-instruction"
+                hidden
+            >
+                <span>You can close this page.</span>
+            </p>
+            <p
+                id="pip-hint"
+                class="primary-instruction"
+                hidden
+            >
+                <span>You can minimize this page, but keep it open.</span>
+            </p>
+            <p
+                id="ended-hint"
+                class="primary-instruction ended-hint"
+            >
+                <span><button
+                    id="resume-awake"
+                    class="text-link"
+                    type="button"
+                >Keep awake</button> with no time limit.</span>
             </p>
         </section>
 
@@ -217,7 +232,7 @@
                         aria-describedby="cancel-tooltip"
                     >
                         <span
-                            class="icon icon-x"
+                            class="icon icon-timer-off"
                             aria-hidden="true"
                         ></span>
                     </button>
