@@ -109,7 +109,7 @@ function updateDraft() {
     applyButton.disabled = Boolean(draft.error) || !changed;
     applyButton.dataset.pending = String(pending);
     pendingText.textContent = pending
-        ? (scheduledEndTime === null
+        ? (scheduledEndTime === null || isScheduleExpired()
             ? t('pending.noLimit')
             : t('pending.changes'))
         : '';
@@ -163,6 +163,9 @@ scheduleForm.addEventListener('submit', event => {
 
     appliedDuration = { hours: draft.hours, minutes: draft.minutes };
     scheduledEndTime = Date.now() + (draft.hours * 60 + draft.minutes) * 60 * 1000;
+    // The draft is applied; only a later visit to the editor may raise the unapplied notice again,
+    // so expiry alone never shows it.
+    draftTouched = false;
     updateScheduleSummary();
     updateDraft();
     // The summary line confirms the timer, so close the editor and keep focus on its toggle.
