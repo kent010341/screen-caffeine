@@ -141,6 +141,21 @@ h1 {
     font-size: 15px;
 }
 
+.text-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.text-link:hover {
+    color: #fff;
+}
+
 .icon {
     display: inline-block;
     flex: 0 0 auto;

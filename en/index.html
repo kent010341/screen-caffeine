@@ -154,7 +154,7 @@
             role="status"
             hidden
         >
-            Mini window is on top. Keep this page open.
+            Mini window is on top. You can minimize this page, but keep it open.
         </p>
 
         <section
@@ -178,12 +178,19 @@
                 aria-live="polite"
                 aria-atomic="true"
             >Starting…</p>
-            <p class="primary-instruction">
+            <p
+                id="visible-hint"
+                class="primary-instruction"
+            >
                 <span
                     class="icon icon-eye"
                     aria-hidden="true"
                 ></span>
-                Keep this page visible.
+                <span>Keep this page visible, or use a <button
+                    id="open-mini-link"
+                    class="text-link"
+                    type="button"
+                >mini window</button>.</span>
             </p>
         </section>
 

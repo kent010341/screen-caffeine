@@ -154,7 +154,7 @@
             role="status"
             hidden
         >
-            迷你視窗已置頂，請保留本頁。
+            小視窗已置頂。本頁可以最小化，但不要關閉。
         </p>
 
         <section
@@ -178,12 +178,19 @@
                 aria-live="polite"
                 aria-atomic="true"
             >啟動中…</p>
-            <p class="primary-instruction">
+            <p
+                id="visible-hint"
+                class="primary-instruction"
+            >
                 <span
                     class="icon icon-eye"
                     aria-hidden="true"
                 ></span>
-                讓這個頁面保持顯示。
+                <span>讓這個頁面保持顯示，或改用<button
+                    id="open-mini-link"
+                    class="text-link"
+                    type="button"
+                >小視窗</button>。</span>
             </p>
         </section>
 
