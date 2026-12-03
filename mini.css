@@ -18,14 +18,14 @@
 }
 
 .mini-app .status-orb {
-    width: 72px;
-    height: 72px;
-    margin-bottom: 12px;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 8px;
 }
 
 .mini-app .status-orb .icon {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
 }
 
 .mini-app .status-orb::before {
@@ -33,7 +33,7 @@
 }
 
 .mini-app #status {
-    margin-bottom: 8px;
+    margin-bottom: 4px;
     font-size: 15px;
     line-height: 1.35;
 }
@@ -58,4 +58,15 @@
 
 .full-page-link:hover {
     color: #fff;
+}
+
+.mini-app .cover-hint {
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+
+.mini-app .cover-hint .icon {
+    width: 14px;
+    height: 14px;
 }
