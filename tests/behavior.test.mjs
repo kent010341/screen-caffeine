@@ -440,6 +440,11 @@ test('normalizeServerUrl accepts http(s) bases and rejects everything else', asy
     assert.equal(normalizeServerUrl('http://localhost:8787'), 'http://localhost:8787');
     assert.equal(normalizeServerUrl(' http://localhost:8787/ '), 'http://localhost:8787');
     assert.equal(normalizeServerUrl('https://example.test/nightcap/'), 'https://example.test/nightcap');
+    // A pasted full stream address is not doubled.
+    assert.equal(normalizeServerUrl('http://localhost:8787/events'), 'http://localhost:8787');
+    assert.equal(normalizeServerUrl('http://localhost:8787/events/'), 'http://localhost:8787');
+    assert.equal(normalizeServerUrl('https://example.test/nightcap/events'), 'https://example.test/nightcap');
+    assert.equal(normalizeServerUrl('http://localhost:8787/myevents'), 'http://localhost:8787/myevents');
     assert.equal(normalizeServerUrl('localhost:8787'), null);
     assert.equal(normalizeServerUrl('ftp://localhost'), null);
     assert.equal(normalizeServerUrl('http://localhost:8787/?a=1'), null);
@@ -514,6 +519,48 @@ test('done signal: a stream the browser closes stays closed; changing the server
     assert.equal(FakeEventSource.opened.length, 2);
 });
 
+test('done signal reports connection states and retries a failed address only when saved again', async () => {
+    FakeEventSource.opened = [];
+    /** Shared same-origin persistence. */
+    const storage = new Map();
+    /** Done-signal runtime with EventSource. */
+    const env = await environment('done-signal.js', { storage, globals: { EventSource: FakeEventSource } });
+    /** Reported states. */
+    const states = [];
+    /** Session shared with the listener. */
+    const session = fakeSession();
+    /** Listener under test. */
+    const signal = env.exports.setupDoneSignal(session, state => states.push(state));
+    assert.deepEqual(states, ['off']);
+
+    storage.set(env.exports.SIGNAL_KEY, 'http://localhost:8787');
+    signal.sync(true);
+    assert.equal(states.at(-1), 'connecting');
+    /** Live stream. */
+    const live = FakeEventSource.opened[0];
+    live.dispatchEvent(new Event('open'));
+    assert.equal(states.at(-1), 'connected');
+    // A network error: the browser keeps reconnecting by itself.
+    live.readyState = 0;
+    live.dispatchEvent(new Event('error'));
+    assert.equal(states.at(-1), 'connecting');
+    // Closed for good.
+    live.readyState = 2;
+    live.dispatchEvent(new Event('error'));
+    assert.equal(states.at(-1), 'failed');
+    signal.sync();
+    assert.equal(FakeEventSource.opened.length, 1);
+    signal.sync(true);
+    assert.equal(FakeEventSource.opened.length, 2);
+    assert.equal(states.at(-1), 'connecting');
+
+    FakeEventSource.opened[1].emit('done', { done: true, at: 9 });
+    assert.equal(states.at(-1), 'idle');
+    storage.delete(env.exports.SIGNAL_KEY);
+    signal.sync(true);
+    assert.equal(states.at(-1), 'off');
+});
+
 test('done signal: no EventSource support means no listening and no errors', async () => {
     /** Runtime without EventSource. */
     const env = await environment('done-signal.js', {
@@ -540,20 +587,26 @@ test('signal field saves valid addresses, marks invalid ones, and clears with an
     env.document.getElementById = id => id === 'signal-url' ? field : null;
     /** Saved-change notifications. */
     let saved = 0;
+    /** Latest invalid report. */
+    let invalid = null;
     env.exports.setupSignalField(() => {
         saved += 1;
+    }, value => {
+        invalid = value;
     });
     assert.equal(field.value, 'http://localhost:8787');
 
     field.value = 'localhost:9000';
     field.dispatchEvent(new Event('change'));
     assert.equal(field.attributes['aria-invalid'], 'true');
+    assert.equal(invalid, true);
     assert.equal(storage.get(env.exports.SIGNAL_KEY), 'http://localhost:8787');
     assert.equal(saved, 0);
 
     field.value = 'http://localhost:9000/';
     field.dispatchEvent(new Event('change'));
     assert.equal(field.attributes['aria-invalid'], 'false');
+    assert.equal(invalid, false);
     assert.equal(field.value, 'http://localhost:9000');
     assert.equal(storage.get(env.exports.SIGNAL_KEY), 'http://localhost:9000');
     assert.equal(saved, 1);

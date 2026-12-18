@@ -42,6 +42,8 @@ let draftTouched = false;
 let wakeState = 'requesting';
 /** Open mini window kind (`pip` or `popup`), or null. */
 let miniKind = null;
+/** Whether a done signal stopped the session. */
+let sessionDone = session.getSettings().done === true;
 
 /** Render the mini window state while one is open, except that an ended or done session always shows. */
 function showStatus() {
@@ -140,7 +142,10 @@ function updateDraft() {
 /** Display the applied deadline. */
 function updateScheduleSummary() {
     cancelControl.hidden = scheduledEndTime === null;
-    scheduleInfo.textContent = scheduledEndTime === null
+    // "No time limit" next to a stopped status reads as a contradiction, so name the reason instead.
+    scheduleInfo.textContent = sessionDone
+        ? t('timer.done')
+        : scheduledEndTime === null
         ? t('timer.noLimit')
         : isScheduleExpired()
             ? t('timer.ended')
@@ -203,6 +208,7 @@ cancelButton.addEventListener('click', cancelTimer);
 document.getElementById('resume-awake').addEventListener('click', cancelTimer);
 
 session.subscribe(settings => {
+    sessionDone = settings.done === true;
     scheduledEndTime = settings.deadline;
     appliedDuration = settings.duration;
     if (!draftTouched) {
@@ -219,7 +225,31 @@ setupMiniButton(session, kind => {
     showStatus();
 });
 setupLanguageSwitch();
+/** Advanced disclosure; `data-signal` drives its configured / connected dot. */
+const advanced = document.getElementById('advanced');
+/** Connection feedback, visible only inside the opened advanced panel. */
+const signalStatus = document.getElementById('signal-status');
+/** Latest listener connection state. */
+let signalState = 'off';
+/** Whether the latest field change was rejected. */
+let signalInvalid = false;
+
+/** Show the listener state in the advanced panel and its dot. */
+function renderSignal() {
+    advanced.dataset.signal = signalState;
+    signalStatus.textContent = signalInvalid
+        ? t('signal.invalid')
+        : ['connecting', 'connected', 'failed'].includes(signalState) ? t('signal.' + signalState) : '';
+    signalStatus.dataset.tone = signalInvalid || signalState === 'failed' ? 'error' : '';
+}
+
 /** Quiet background listener for an optional local done-signal server. */
-const doneSignal = setupDoneSignal(session);
-setupSignalField(doneSignal.sync);
+const doneSignal = setupDoneSignal(session, state => {
+    signalState = state;
+    renderSignal();
+});
+setupSignalField(() => doneSignal.sync(true), invalid => {
+    signalInvalid = invalid;
+    renderSignal();
+});
 controller.start();

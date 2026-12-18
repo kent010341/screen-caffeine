@@ -34,9 +34,9 @@ Settings are retained in same-origin local storage and updates are notified acro
 
 ## Stop when a local job is done (advanced)
 
-The page can stop keeping the screen awake when a job on your computer finishes. Open **Advanced** at the bottom of the full page and enter the address of a local server that sends server-sent events at `<address>/events`, for example `http://localhost:8787`. Clear the field to turn it off. The setting is stored in this browser; the mini window uses it too.
+The page can stop keeping the screen awake when a job on your computer finishes. Open **Advanced settings** at the bottom of the full page and enter the address of a local server that sends server-sent events at `<address>/events`, for example `http://localhost:8787` (a pasted address ending in `/events` also works). Press Enter or leave the field to save; the line under it shows whether the page is connected. Clear the field to turn it off. The setting is stored in this browser; the mini window uses it too. While a server is set, a small dot before **Advanced settings** shows it: green when connected.
 
-When the server sends `done`, every window of the session shows "Job done" and releases its wake lock. **Keep awake** resumes; the same signal will not stop it again, only a new one. Listening is silent: if the server is not running or refuses the connection, nothing changes and no error is shown.
+When the server sends `done`, every window of the session shows "Job done — screen can sleep" and releases its wake lock. **Keep awake** resumes; the same signal will not stop it again, only a new one. Listening is otherwise silent: if the server is not running or refuses the connection, the page keeps working and shows no error outside the opened settings.
 
 [screen-nightcap](https://github.com/kent010341/screen-nightcap) is a small server for this: the job runs `curl -X POST http://127.0.0.1:8787/done`. If this page is served from another origin (for example GitHub Pages), add that origin to the server's `allowedOrigins`. Browsers treat `localhost` as secure, so an HTTPS page can connect, but Chrome may ask for permission to access devices on your local network.
 
