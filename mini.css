@@ -60,8 +60,8 @@
     color: #fff;
 }
 
-/* Keeping the window visible no longer matters once the timer has ended. */
-.wake-status[data-state="ended"] .cover-hint {
+/* Keeping the window visible no longer matters once the timer has ended or the job is done. */
+.wake-status:is([data-state="ended"], [data-state="done"]) .cover-hint {
     display: none;
 }
 

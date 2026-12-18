@@ -32,6 +32,14 @@ Each visible document acquires its own wake lock. Keep the mini window visible: 
 
 Settings are retained in same-origin local storage and updates are notified across windows. If storage is disabled, live synchronization may still work through BroadcastChannel, but restoring settings after all session windows close is unavailable. This feature requires browser ES modules and import maps; it needs no build step or dependencies.
 
+## Stop when a local job is done (advanced)
+
+The page can stop keeping the screen awake when a job on your computer finishes. Open **Advanced** at the bottom of the full page and enter the address of a local server that sends server-sent events at `<address>/events`, for example `http://localhost:8787`. Clear the field to turn it off. The setting is stored in this browser; the mini window uses it too.
+
+When the server sends `done`, every window of the session shows "Job done" and releases its wake lock. **Keep awake** resumes; the same signal will not stop it again, only a new one. Listening is silent: if the server is not running or refuses the connection, nothing changes and no error is shown.
+
+[screen-nightcap](https://github.com/kent010341/screen-nightcap) is a small server for this: the job runs `curl -X POST http://127.0.0.1:8787/done`. If this page is served from another origin (for example GitHub Pages), add that origin to the server's `allowedOrigins`. Browsers treat `localhost` as secure, so an HTTPS page can connect, but Chrome may ask for permission to access devices on your local network.
+
 ## Browser requirements
 
 This project uses the [Screen Wake Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API), which requires a secure context (HTTPS or localhost) and a visible document. Browser and operating system policies can prevent or release a wake lock. Technical diagnostics are available in the browser console.

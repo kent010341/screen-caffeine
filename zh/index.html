@@ -341,15 +341,38 @@
             </p>
         </section>
 
-        <p class="lang-switch">
-            <a
-                id="lang-switch"
-                href="../en/"
-                hreflang="en"
-                lang="en"
-                data-locale="en"
-            >English</a>
-        </p>
+        <footer class="page-footer">
+            <p class="lang-switch">
+                <a
+                    id="lang-switch"
+                    href="../en/"
+                    hreflang="en"
+                    lang="en"
+                    data-locale="en"
+                >English</a>
+            </p>
+            <details
+                id="advanced"
+                class="advanced"
+            >
+                <summary>進階</summary>
+                <p class="signal-field">
+                    <label for="signal-url">本機工作完成時停止</label>
+                    <span class="signal-input">
+                        <input
+                            id="signal-url"
+                            type="url"
+                            inputmode="url"
+                            placeholder="http://localhost:8787"
+                            autocomplete="off"
+                            spellcheck="false"
+                            aria-describedby="signal-path"
+                        >
+                        <span id="signal-path">/events</span>
+                    </span>
+                </p>
+            </details>
+        </footer>
     </main>
     <script type="importmap">
         { "imports": { "@screen-caffeine/": "../lib/" } }

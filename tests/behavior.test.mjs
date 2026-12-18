@@ -96,8 +96,13 @@ async function environment(file, options = {}) {
             /** @param {string} key Storage key. @param {string} value Serialized snapshot. */
             setItem(key, value) {
                 storage.set(key, value);
+            },
+            /** @param {string} key Storage key. */
+            removeItem(key) {
+                storage.delete(key);
             }
-        }
+        },
+        ...options.globals
     });
     /** Module loaded as source so production import maps remain browser-native. */
     const module = new SourceTextModule(
@@ -292,6 +297,271 @@ test('shared settings restore exact deadlines and synchronize cancellation throu
     mini.window.dispatchEvent(changed);
     assert.equal(miniSession.getSettings().deadline, null);
     assert.throws(() => session.apply({ deadline: 123, duration: { hours: 0, minutes: 0 } }), /Invalid/);
+});
+
+test('a done signal stops the lock without retries, wins over expiry, and clearing it reacquires', async () => {
+    /** Isolated acquisition environment. */
+    const env = await environment('wake-controller.js');
+    /** Actual document statuses. */
+    const states = [];
+    /** Controller under test. */
+    const controller = env.exports.createWakeController(state => states.push(state), () => {
+    });
+    controller.setDeadline(5000);
+    controller.start();
+    await env.settle();
+    assert.equal(states.at(-1), 'active');
+    controller.setDone(true);
+    await env.settle();
+    assert.equal(states.at(-1), 'done');
+    assert.equal(env.locks[0].released, true);
+    await env.advance(10000);
+    assert.equal(states.at(-1), 'done');
+    assert.equal(env.requests(), 1);
+    env.document.visibilityState = 'hidden';
+    env.document.dispatchEvent(new Event('visibilitychange'));
+    env.document.visibilityState = 'visible';
+    env.document.dispatchEvent(new Event('visibilitychange'));
+    await env.settle();
+    assert.equal(states.at(-1), 'done');
+    assert.equal(env.requests(), 1);
+    controller.setDeadline(null);
+    controller.setDone(false);
+    await env.settle();
+    assert.equal(states.at(-1), 'active');
+    assert.equal(env.requests(), 2);
+});
+
+test('done set before start never acquires', async () => {
+    /** Isolated acquisition environment. */
+    const env = await environment('wake-controller.js');
+    /** Actual document statuses. */
+    const states = [];
+    /** Controller under test. */
+    const controller = env.exports.createWakeController(state => states.push(state), () => {
+    });
+    controller.setDone(true);
+    controller.start();
+    await env.settle();
+    assert.equal(states.at(-1), 'done');
+    assert.equal(env.requests(), 0);
+});
+
+test('session settings accept optional done fields and reject malformed ones', async () => {
+    /** Shared same-origin persistence. */
+    const storage = new Map();
+    /** Session runtime. */
+    const env = await environment('session.js', { storage });
+    /** Session under test. */
+    const session = env.exports.createSession();
+    session.apply({ deadline: null, duration: null, done: true, doneAt: 42 });
+    assert.equal(session.getSettings().done, true);
+    assert.equal(session.getSettings().doneAt, 42);
+    session.apply({ deadline: 61000, duration: { hours: 0, minutes: 1 }, done: false, doneAt: null });
+    assert.equal(session.getSettings().done, false);
+    assert.throws(() => session.apply({ deadline: null, duration: null, done: 'yes' }), /Invalid/);
+    assert.throws(() => session.apply({ deadline: null, duration: null, doneAt: 1.5 }), /Invalid/);
+    // Settings stored before this feature have neither field and stay valid.
+    storage.set('screen-caffeine:session:' + session.id, JSON.stringify({ deadline: null, duration: null }));
+    /** Later window of the same session. */
+    const later = await environment('session.js', { storage, url: env.window.location.href });
+    assert.equal(later.exports.createSession().getSettings().done, undefined);
+});
+
+/** Fake `EventSource` recording every stream the module opens. */
+class FakeEventSource extends EventTarget {
+    /** Streams opened during the current test. */
+    static opened = [];
+
+    /** @param {string} url Stream address. */
+    constructor(url) {
+        super();
+        this.url = url;
+        this.readyState = 0;
+        this.closed = false;
+        FakeEventSource.opened.push(this);
+    }
+
+    /** Close the stream. */
+    close() {
+        this.closed = true;
+        this.readyState = 2;
+    }
+
+    /**
+     * Deliver a server event.
+     * @param {string} type Event name.
+     * @param {object} data JSON payload.
+     */
+    emit(type, data) {
+        /** Message event with string data, as browsers deliver it. */
+        const event = new Event(type);
+        event.data = JSON.stringify(data);
+        this.dispatchEvent(event);
+    }
+}
+
+/**
+ * Minimal shared session for the done-signal module.
+ * @param {object} [initial] Starting settings.
+ * @returns {{getSettings: Function, apply: Function, subscribe: Function, applied: object[]}} Fake session.
+ */
+function fakeSession(initial = { deadline: null, duration: null }) {
+    /** Current settings. */
+    let settings = structuredClone(initial);
+    /** Subscribers. */
+    const listeners = [];
+    /** Every applied snapshot. */
+    const applied = [];
+    return {
+        applied,
+        getSettings: () => structuredClone(settings),
+        /** @param {object} next Applied settings. */
+        apply(next) {
+            settings = structuredClone(next);
+            applied.push(settings);
+            listeners.forEach(listener => listener(settings));
+        },
+        /** @param {Function} listener Settings callback. */
+        subscribe(listener) {
+            listeners.push(listener);
+            listener(settings);
+        }
+    };
+}
+
+test('normalizeServerUrl accepts http(s) bases and rejects everything else', async () => {
+    /** Done-signal runtime. */
+    const env = await environment('done-signal.js');
+    /** Normalizer under test. */
+    const { normalizeServerUrl } = env.exports;
+    assert.equal(normalizeServerUrl(''), '');
+    assert.equal(normalizeServerUrl('   '), '');
+    assert.equal(normalizeServerUrl('http://localhost:8787'), 'http://localhost:8787');
+    assert.equal(normalizeServerUrl(' http://localhost:8787/ '), 'http://localhost:8787');
+    assert.equal(normalizeServerUrl('https://example.test/nightcap/'), 'https://example.test/nightcap');
+    assert.equal(normalizeServerUrl('localhost:8787'), null);
+    assert.equal(normalizeServerUrl('ftp://localhost'), null);
+    assert.equal(normalizeServerUrl('http://localhost:8787/?a=1'), null);
+    assert.equal(normalizeServerUrl('http://user:pw@localhost:8787'), null);
+    assert.equal(normalizeServerUrl('not a url'), null);
+});
+
+test('done signal: off by default, applies a new signal once, ignores a handled one after resuming', async () => {
+    FakeEventSource.opened = [];
+    /** Shared same-origin persistence. */
+    const storage = new Map();
+    /** Done-signal runtime with EventSource. */
+    const env = await environment('done-signal.js', { storage, globals: { EventSource: FakeEventSource } });
+    /** Session shared with the listener. */
+    const session = fakeSession();
+    /** Listener under test. */
+    const signal = env.exports.setupDoneSignal(session);
+    assert.equal(FakeEventSource.opened.length, 0);
+
+    storage.set(env.exports.SIGNAL_KEY, 'http://localhost:8787');
+    signal.sync();
+    assert.equal(FakeEventSource.opened.length, 1);
+    /** First stream. */
+    const first = FakeEventSource.opened[0];
+    assert.equal(first.url, 'http://localhost:8787/events');
+    first.emit('status', { done: false });
+    assert.equal(session.applied.length, 0);
+    first.emit('done', { done: true, at: 5 });
+    assert.deepEqual(session.applied.at(-1), { deadline: null, duration: null, done: true, doneAt: 5 });
+    assert.equal(first.closed, true);
+
+    // Resuming reconnects; the server replays the handled signal, which must not stop again.
+    session.apply({ deadline: null, duration: null, done: false, doneAt: 5 });
+    assert.equal(FakeEventSource.opened.length, 2);
+    /** Stream after resuming. */
+    const second = FakeEventSource.opened[1];
+    second.emit('done', { done: true, at: 5 });
+    assert.equal(session.getSettings().done, false);
+    second.emit('done', { done: true, at: 6 });
+    assert.equal(session.getSettings().done, true);
+    assert.equal(session.getSettings().doneAt, 6);
+    assert.equal(second.closed, true);
+});
+
+test('done signal: a stream the browser closes stays closed; changing the server reconnects', async () => {
+    FakeEventSource.opened = [];
+    /** Shared same-origin persistence. */
+    const storage = new Map([['screen-caffeine-done-signal', 'http://localhost:8787']]);
+    /** Done-signal runtime with EventSource. */
+    const env = await environment('done-signal.js', { storage, globals: { EventSource: FakeEventSource } });
+    /** Listener under test. */
+    const signal = env.exports.setupDoneSignal(fakeSession());
+    assert.equal(FakeEventSource.opened.length, 1);
+    /** Stream rejected by the browser. */
+    const rejected = FakeEventSource.opened[0];
+    rejected.readyState = 2;
+    rejected.dispatchEvent(new Event('error'));
+    signal.sync();
+    assert.equal(FakeEventSource.opened.length, 1);
+
+    storage.set(env.exports.SIGNAL_KEY, 'http://127.0.0.1:9000');
+    /** Storage event from another window. */
+    const changed = new Event('storage');
+    changed.key = env.exports.SIGNAL_KEY;
+    env.window.dispatchEvent(changed);
+    assert.equal(FakeEventSource.opened.length, 2);
+    assert.equal(FakeEventSource.opened[1].url, 'http://127.0.0.1:9000/events');
+
+    storage.delete(env.exports.SIGNAL_KEY);
+    env.window.dispatchEvent(changed);
+    assert.equal(FakeEventSource.opened[1].closed, true);
+    assert.equal(FakeEventSource.opened.length, 2);
+});
+
+test('done signal: no EventSource support means no listening and no errors', async () => {
+    /** Runtime without EventSource. */
+    const env = await environment('done-signal.js', {
+        storage: new Map([['screen-caffeine-done-signal', 'http://localhost:8787']])
+    });
+    /** Session shared with the listener. */
+    const session = fakeSession();
+    env.exports.setupDoneSignal(session).sync();
+    assert.equal(session.applied.length, 0);
+});
+
+test('signal field saves valid addresses, marks invalid ones, and clears with an empty value', async () => {
+    /** Shared same-origin persistence. */
+    const storage = new Map([['screen-caffeine-done-signal', 'http://localhost:8787']]);
+    /** Done-signal runtime. */
+    const env = await environment('done-signal.js', { storage });
+    /** Fake address field. */
+    const field = new EventTarget();
+    field.value = '';
+    field.attributes = {};
+    field.setAttribute = (name, value) => {
+        field.attributes[name] = value;
+    };
+    env.document.getElementById = id => id === 'signal-url' ? field : null;
+    /** Saved-change notifications. */
+    let saved = 0;
+    env.exports.setupSignalField(() => {
+        saved += 1;
+    });
+    assert.equal(field.value, 'http://localhost:8787');
+
+    field.value = 'localhost:9000';
+    field.dispatchEvent(new Event('change'));
+    assert.equal(field.attributes['aria-invalid'], 'true');
+    assert.equal(storage.get(env.exports.SIGNAL_KEY), 'http://localhost:8787');
+    assert.equal(saved, 0);
+
+    field.value = 'http://localhost:9000/';
+    field.dispatchEvent(new Event('change'));
+    assert.equal(field.attributes['aria-invalid'], 'false');
+    assert.equal(field.value, 'http://localhost:9000');
+    assert.equal(storage.get(env.exports.SIGNAL_KEY), 'http://localhost:9000');
+    assert.equal(saved, 1);
+
+    field.value = '';
+    field.dispatchEvent(new Event('change'));
+    assert.equal(storage.has(env.exports.SIGNAL_KEY), false);
+    assert.equal(saved, 2);
 });
 
 /**
