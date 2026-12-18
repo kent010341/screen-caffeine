@@ -115,9 +115,9 @@ h1 {
     color: #e6e6e6;
 }
 
-/* After the timer ends, only the resume action applies. */
-.wake-status:not([data-state="ended"]) .ended-hint,
-.wake-status[data-state="ended"] .primary-instruction:not(.ended-hint) {
+/* After the timer ends or a done signal stops the session, only the resume action applies. */
+.wake-status:not([data-state="ended"], [data-state="done"]) .ended-hint,
+.wake-status:is([data-state="ended"], [data-state="done"]) .primary-instruction:not(.ended-hint) {
     display: none;
 }
 
@@ -446,4 +446,76 @@ summary:focus-visible .tooltip {
 
 .lang-switch a:hover {
     color: #fff;
+}
+
+/* Footer: language link and the collapsed advanced setting share one quiet line. */
+.page-footer {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    margin-top: 24px;
+    font-size: 13px;
+}
+
+.page-footer .lang-switch {
+    margin: 0;
+}
+
+/* Undo the timer toggle's button look: same text link style as the language link. */
+.advanced > summary {
+    position: static;
+    display: inline-block;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.advanced > summary:hover,
+.advanced[open] > summary {
+    background: none;
+    color: #fff;
+}
+
+/* Opened, the setting appears under the footer line, so the links above do not move. */
+.signal-field {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0;
+    color: var(--muted);
+}
+
+.signal-input {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.signal-input input {
+    width: 13em;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px solid #444;
+    border-radius: 6px;
+    background: #171717;
+    color: #ddd;
+    font-size: 13px;
+}
+
+.signal-input input[aria-invalid="true"] {
+    border-color: var(--error);
 }

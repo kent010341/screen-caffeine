@@ -3,6 +3,7 @@ import { createSession } from '@screen-caffeine/session.js';
 import { renderStatus } from '@screen-caffeine/status-view.js';
 import { isPipMini, setupFullPageLink } from '@screen-caffeine/window-navigation.js';
 import { t } from '@screen-caffeine/i18n.js';
+import { setupDoneSignal } from '@screen-caffeine/done-signal.js';
 
 /** Shared applied settings retained independently of the opener. */
 const session = createSession();
@@ -38,8 +39,11 @@ function updateSummary() {
 session.subscribe(settings => {
     deadline = settings.deadline;
     updateSummary();
+    controller.setDone(settings.done === true);
     controller.setDeadline(deadline);
 });
+// Listens on its own too, so a done signal still arrives after the full page closes.
+setupDoneSignal(session);
 window.setInterval(updateSummary, 1000);
 setupFullPageLink(session);
 // Picture-in-Picture stays on top, so it cannot be covered.

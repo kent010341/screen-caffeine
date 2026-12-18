@@ -3,6 +3,7 @@ import { createSession } from '@screen-caffeine/session.js';
 import { renderStatus } from '@screen-caffeine/status-view.js';
 import { setupMiniButton } from '@screen-caffeine/window-navigation.js';
 import { setupLanguageSwitch, t } from '@screen-caffeine/i18n.js';
+import { setupDoneSignal, setupSignalField } from '@screen-caffeine/done-signal.js';
 
 /** Collapsible timer editor. */
 const timerSettings = document.getElementById('timer-settings');
@@ -42,9 +43,18 @@ let wakeState = 'requesting';
 /** Open mini window kind (`pip` or `popup`), or null. */
 let miniKind = null;
 
-/** Render the mini window state while one is open, except that an ended timer always shows. */
+/** Render the mini window state while one is open, except that an ended or done session always shows. */
 function showStatus() {
-    renderStatus(miniKind && wakeState !== 'ended' ? miniKind : wakeState);
+    renderStatus(miniKind && wakeState !== 'ended' && wakeState !== 'done' ? miniKind : wakeState);
+}
+
+/**
+ * Apply timer settings; this is a manual start, so it also clears a done signal (keeping which one it was).
+ * @param {number|null} deadline Epoch milliseconds or no limit.
+ * @param {object|null} duration Editor duration.
+ */
+function applyTimer(deadline, duration) {
+    session.apply({ deadline, duration, done: false, doneAt: session.getSettings().doneAt ?? null });
 }
 
 /** Controller for this document's actual lock. */
@@ -171,10 +181,10 @@ scheduleForm.addEventListener('submit', event => {
     // The summary line confirms the timer, so close the editor and keep focus on its toggle.
     timerSettings.open = false;
     timerSettings.querySelector('summary').focus();
-    session.apply({ deadline: scheduledEndTime, duration: appliedDuration });
+    applyTimer(scheduledEndTime, appliedDuration);
 });
 
-/** Remove the timer, which also resumes the wake lock after it ended. */
+/** Remove the timer, which also resumes the wake lock after it ended or a done signal. */
 function cancelTimer() {
     scheduledEndTime = null;
     appliedDuration = null;
@@ -186,7 +196,7 @@ function cancelTimer() {
     updateScheduleSummary();
     updateDraft();
     timerSettings.querySelector('summary').focus();
-    session.apply({ deadline: null, duration: null });
+    applyTimer(null, null);
 }
 
 cancelButton.addEventListener('click', cancelTimer);
@@ -201,6 +211,7 @@ session.subscribe(settings => {
     }
     updateScheduleSummary();
     updateDraft();
+    controller.setDone(settings.done === true);
     controller.setDeadline(scheduledEndTime);
 });
 setupMiniButton(session, kind => {
@@ -208,4 +219,7 @@ setupMiniButton(session, kind => {
     showStatus();
 });
 setupLanguageSwitch();
+/** Quiet background listener for an optional local done-signal server. */
+const doneSignal = setupDoneSignal(session);
+setupSignalField(doneSignal.sync);
 controller.start();
