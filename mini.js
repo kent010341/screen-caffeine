@@ -9,6 +9,8 @@ import { setupDoneSignal } from '@screen-caffeine/done-signal.js';
 const session = createSession();
 /** Latest applied absolute deadline. */
 let deadline = null;
+/** Whether a done signal stopped the session. */
+let done = false;
 /** Read-only remaining-time summary. */
 const summary = document.getElementById('schedule-info');
 /** Document-local acquisition controller. */
@@ -17,7 +19,9 @@ const controller = createWakeController(renderStatus, updateSummary,
 
 /** Show remaining time without extending the shared deadline. */
 function updateSummary() {
-    if (deadline === null) {
+    if (done) {
+        summary.textContent = t('timer.done');
+    } else if (deadline === null) {
         summary.textContent = t('timer.noLimit');
     } else if (Date.now() >= deadline) {
         summary.textContent = t('timer.ended');
@@ -37,6 +41,7 @@ function updateSummary() {
 }
 
 session.subscribe(settings => {
+    done = settings.done === true;
     deadline = settings.deadline;
     updateSummary();
     controller.setDone(settings.done === true);

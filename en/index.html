@@ -355,7 +355,7 @@
                 id="advanced"
                 class="advanced"
             >
-                <summary>Advanced</summary>
+                <summary>Advanced settings</summary>
                 <p class="signal-field">
                     <label for="signal-url">Stop when a local job is done</label>
                     <span class="signal-input">
@@ -363,13 +363,19 @@
                             id="signal-url"
                             type="url"
                             inputmode="url"
-                            placeholder="http://localhost:8787"
+                            placeholder="e.g. http://localhost:8787"
                             autocomplete="off"
                             spellcheck="false"
-                            aria-describedby="signal-path"
+                            aria-describedby="signal-path signal-status"
                         >
                         <span id="signal-path">/events</span>
                     </span>
+                    <span
+                        id="signal-status"
+                        class="signal-status"
+                        role="status"
+                        aria-live="polite"
+                    ></span>
                 </p>
             </details>
         </footer>

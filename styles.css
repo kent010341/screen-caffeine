@@ -484,6 +484,37 @@ summary:focus-visible .tooltip {
     color: #fff;
 }
 
+/* A disclosure marker, so it reads as "expands here" rather than a link to another page. */
+.advanced > summary::after {
+    content: "▸";
+    display: inline-block;
+    margin-left: 4px;
+    font-size: 11px;
+    text-decoration: none;
+}
+
+.advanced[open] > summary::after {
+    content: "▾";
+}
+
+/* A faint dot while a server is set, so the setting is not forgotten when collapsed.
+   One color: it says "this is on", not the momentary connection, which only the opened panel shows. */
+.advanced[data-signal] > summary::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    vertical-align: middle;
+}
+
+.advanced[data-signal="off"] > summary::before,
+.advanced[data-signal=""] > summary::before {
+    content: none;
+}
+
 /* Opened, the setting appears under the footer line, so the links above do not move. */
 .signal-field {
     position: absolute;
@@ -502,11 +533,26 @@ summary:focus-visible .tooltip {
 .signal-input {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
+}
+
+/* Keep the focus ring clear of the fixed `/events` text. */
+.signal-input input:focus-visible {
+    outline-offset: 2px;
+}
+
+.signal-status {
+    flex-basis: 100%;
+    min-height: 1.4em;
+    text-align: center;
+}
+
+.signal-status[data-tone="error"] {
+    color: var(--error);
 }
 
 .signal-input input {
-    width: 13em;
+    width: 15em;
     min-height: 32px;
     padding: 4px 8px;
     border: 1px solid #444;
