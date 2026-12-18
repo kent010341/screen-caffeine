@@ -497,7 +497,8 @@ summary:focus-visible .tooltip {
     content: "▾";
 }
 
-/* A faint dot while a server is set, so the setting is not forgotten when collapsed. */
+/* A faint dot while a server is set, so the setting is not forgotten when collapsed.
+   One color: it says "this is on", not the momentary connection, which only the opened panel shows. */
 .advanced[data-signal] > summary::before {
     content: "";
     display: inline-block;
@@ -505,21 +506,13 @@ summary:focus-visible .tooltip {
     height: 6px;
     margin-right: 6px;
     border-radius: 50%;
-    background: #777;
+    background: var(--muted);
     vertical-align: middle;
 }
 
 .advanced[data-signal="off"] > summary::before,
 .advanced[data-signal=""] > summary::before {
     content: none;
-}
-
-.advanced[data-signal="connected"] > summary::before {
-    background: var(--active);
-}
-
-.advanced[data-signal="failed"] > summary::before {
-    background: var(--error);
 }
 
 /* Opened, the setting appears under the footer line, so the links above do not move. */

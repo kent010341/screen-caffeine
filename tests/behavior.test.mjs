@@ -354,13 +354,13 @@ test('session settings accept optional done fields and reject malformed ones', a
     const env = await environment('session.js', { storage });
     /** Session under test. */
     const session = env.exports.createSession();
-    session.apply({ deadline: null, duration: null, done: true, doneAt: 42 });
+    session.apply({ deadline: null, duration: null, done: true, resumedAt: 42 });
     assert.equal(session.getSettings().done, true);
-    assert.equal(session.getSettings().doneAt, 42);
-    session.apply({ deadline: 61000, duration: { hours: 0, minutes: 1 }, done: false, doneAt: null });
+    assert.equal(session.getSettings().resumedAt, 42);
+    session.apply({ deadline: 61000, duration: { hours: 0, minutes: 1 }, done: false, resumedAt: null });
     assert.equal(session.getSettings().done, false);
     assert.throws(() => session.apply({ deadline: null, duration: null, done: 'yes' }), /Invalid/);
-    assert.throws(() => session.apply({ deadline: null, duration: null, doneAt: 1.5 }), /Invalid/);
+    assert.throws(() => session.apply({ deadline: null, duration: null, resumedAt: 1.5 }), /Invalid/);
     // Settings stored before this feature have neither field and stay valid.
     storage.set('screen-caffeine:session:' + session.id, JSON.stringify({ deadline: null, duration: null }));
     /** Later window of the same session. */
@@ -472,21 +472,39 @@ test('done signal: off by default, applies a new signal once, ignores a handled 
     assert.equal(first.url, 'http://localhost:8787/events');
     first.emit('status', { done: false });
     assert.equal(session.applied.length, 0);
-    first.emit('done', { done: true, at: 5 });
-    assert.deepEqual(session.applied.at(-1), { deadline: null, duration: null, done: true, doneAt: 5 });
+    // The page started at 1000: a job that finished earlier (a server still holding
+    // yesterday's state) does not stop a fresh page.
+    first.emit('done', { done: true, at: 400 });
+    assert.equal(session.applied.length, 0);
+    // A job that finished after the page started, even before it connected, does.
+    first.emit('done', { done: true, at: 1000 });
+    assert.deepEqual(session.applied.at(-1), { deadline: null, duration: null, done: true });
     assert.equal(first.closed, true);
 
     // Resuming reconnects; the server replays the handled signal, which must not stop again.
-    session.apply({ deadline: null, duration: null, done: false, doneAt: 5 });
+    session.apply({ deadline: null, duration: null, done: false, resumedAt: 3000 });
     assert.equal(FakeEventSource.opened.length, 2);
     /** Stream after resuming. */
     const second = FakeEventSource.opened[1];
-    second.emit('done', { done: true, at: 5 });
+    second.emit('done', { done: true, at: 1000 });
     assert.equal(session.getSettings().done, false);
-    second.emit('done', { done: true, at: 6 });
+    second.emit('done', { done: true, at: 3500 });
     assert.equal(session.getSettings().done, true);
-    assert.equal(session.getSettings().doneAt, 6);
     assert.equal(second.closed, true);
+});
+
+test('done signal without `at` always counts', async () => {
+    FakeEventSource.opened = [];
+    /** Done-signal runtime with EventSource and a configured server. */
+    const env = await environment('done-signal.js', {
+        storage: new Map([['screen-caffeine-done-signal', 'http://localhost:8787']]),
+        globals: { EventSource: FakeEventSource }
+    });
+    /** Session shared with the listener. */
+    const session = fakeSession({ deadline: null, duration: null, resumedAt: 99999 });
+    env.exports.setupDoneSignal(session);
+    FakeEventSource.opened[0].emit('done', { done: true });
+    assert.equal(session.getSettings().done, true);
 });
 
 test('done signal: a stream the browser closes stays closed; changing the server reconnects', async () => {
@@ -554,7 +572,7 @@ test('done signal reports connection states and retries a failed address only wh
     assert.equal(FakeEventSource.opened.length, 2);
     assert.equal(states.at(-1), 'connecting');
 
-    FakeEventSource.opened[1].emit('done', { done: true, at: 9 });
+    FakeEventSource.opened[1].emit('done', { done: true, at: 5000 });
     assert.equal(states.at(-1), 'idle');
     storage.delete(env.exports.SIGNAL_KEY);
     signal.sync(true);

@@ -51,12 +51,13 @@ function showStatus() {
 }
 
 /**
- * Apply timer settings; this is a manual start, so it also clears a done signal (keeping which one it was).
+ * Apply timer settings. This is a manual start, so it also clears a done signal, and jobs that
+ * finished before now no longer count.
  * @param {number|null} deadline Epoch milliseconds or no limit.
  * @param {object|null} duration Editor duration.
  */
 function applyTimer(deadline, duration) {
-    session.apply({ deadline, duration, done: false, doneAt: session.getSettings().doneAt ?? null });
+    session.apply({ deadline, duration, done: false, resumedAt: Date.now() });
 }
 
 /** Controller for this document's actual lock. */
